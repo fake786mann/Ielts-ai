@@ -5,6 +5,8 @@ import requests
 import re
 import csv
 import os
+import time
+import traceback
 from datetime import datetime, timedelta
 
 # Telegram bot token and DeepSeek key
@@ -79,12 +81,13 @@ def analyze_writing_with_deepseek(text, task_type):
     }
 
     try:
-        response = requests.post(DEEPSEEK_API_URL, headers=headers, json=data)
+        response = requests.post(DEEPSEEK_API_URL, headers=headers, json=data, timeout=30)
         response.raise_for_status()
         result = response.json()
         return clean_markdown(result["choices"][0]["message"]["content"])
     except requests.exceptions.RequestException as e:
         print(f"API error: {e}")
+        traceback.print_exc()
         return "Sorry, something went wrong while retrieving feedback. Try again soon."
 
 def log_to_csv(student_name, task_type, essay, feedback):
@@ -186,7 +189,6 @@ def handle_message(message):
             bot.send_message(chat_id, "Analyzing your response. Please wait...")
 
             feedback = analyze_writing_with_deepseek(essay_text, task_type)
-
             feedback_chunks = split_long_message(feedback)
             for part in feedback_chunks:
                 bot.send_message(chat_id, part, reply_markup=types.ReplyKeyboardRemove())
@@ -206,7 +208,10 @@ def handle_message(message):
         bot.send_message(chat_id, "Please use /task to begin submitting your essay.")
 
 if __name__ == "__main__":
-    try:
-        bot.polling(none_stop=True)
-    except Exception as e:
-        print(f"An error occurred: {e}")
+    while True:
+        try:
+            bot.polling(none_stop=True)
+        except Exception as e:
+            print(f"An error occurred: {e}")
+            traceback.print_exc()
+            time.sleep(15)
